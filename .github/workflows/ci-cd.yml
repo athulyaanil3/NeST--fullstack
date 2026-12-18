@@ -25,6 +25,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./backend
+          file: ./backend/Dockerfile
           push: true
           tags: athulyaanil3/my-backend:latest
 
@@ -32,6 +33,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
+          file: ./frontend/Dockerfile
           push: true
           tags: athulyaanil3/my-frontend:latest
 
@@ -50,24 +52,29 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           envs: MONGO_URI
           script: |
+            set -e
+
             sudo docker pull athulyaanil3/my-backend:latest
             sudo docker pull athulyaanil3/my-frontend:latest
 
-            sudo docker rm -f frontend-container
-            sudo docker rm -f backend-container
+            sudo docker network inspect app-network >/dev/null 2>&1 || sudo docker network create app-network
+
+            sudo docker rm -f my-frontend || true
+            sudo docker rm -f my-backend || true
 
             sudo docker run -d \
               --name my-backend \
-              --network app-network  \
+              --network app-network \
+              --restart unless-stopped \
               -p 5001:5000 \
               -e MONGO_URI="$MONGO_URI" \
               athulyaanil3/my-backend:latest
 
             sudo docker run -d \
               --name my-frontend \
-              --network app-network  \
+              --network app-network \
+              --restart unless-stopped \
               -p 80:80 \
-              athulyaanil3/my-frontend:latest 
+              athulyaanil3/my-frontend:latest
 
             sudo docker ps
-            
